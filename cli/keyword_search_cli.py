@@ -16,8 +16,8 @@ def main() -> None:
         case "search":
             movie_titles = search_movie_titles(args.query, 5)
             print(f"Searching for: {args.query}")
-            for i, movie in enumerate(movie_titles, 1):
-                print(f"{i}. {movie}")
+            for i, title in enumerate(movie_titles, 1):
+                print(f"{i}. {title}")
         case _:
             parser.print_help()
 
