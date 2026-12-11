@@ -1,5 +1,7 @@
 import argparse
 
+from lib.keyword_search import search_movie_titles
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Keyword Search CLI")
@@ -12,7 +14,10 @@ def main() -> None:
 
     match args.command:
         case "search":
-            print(f"Searching for: {args.query}") 
+            movie_titles = search_movie_titles(args.query, 5)
+            print(f"Searching for: {args.query}")
+            for i, movie in enumerate(movie_titles, 1):
+                print(f"{i}. {movie}")
         case _:
             parser.print_help()
 
