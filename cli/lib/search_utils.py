@@ -1,5 +1,6 @@
 import json
 
+DEFAULT_SEARCH_LIMIT = 5
 
 def movies_json_to_dict() -> dict:
     with open("data/movies.json", "r") as movies_json:
