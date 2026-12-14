@@ -10,5 +10,7 @@ wheels/
 .venv
 
 # Project files
+cache/
 /data/
 test_file.py
+
