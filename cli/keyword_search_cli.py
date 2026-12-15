@@ -14,15 +14,15 @@ def main() -> None:
     args = parser.parse_args()
 
     match args.command:
-        case "search":
-            movie_titles = search_command(args.query)
-            print(f"Searching for: {args.query}")
-            for i, title in enumerate(movie_titles, 1):
-                print(f"{i}. {title}")
         case "build":
             print("Building an inverted index ...")
             build_command()
             print("Inverted index has been built.")
+        case "search":
+            results = search_command(args.query)
+            print(f"Searching for: {args.query}")
+            for i, result in enumerate(results, 1):
+                print(f"{i}. {result["id"]}: {result["title"]}")
         case _:
             parser.print_help()
 

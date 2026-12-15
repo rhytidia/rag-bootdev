@@ -4,15 +4,16 @@ from pathlib import Path
 
 from nltk.stem import PorterStemmer
 
-from .search_utils import DEFAULT_SEARCH_LIMIT, load_movies
+from .search_utils import DEFAULT_SEARCH_LIMIT, Movie, load_movies
 
 
 class InvertedIndex:
     def __init__(self) -> None:
-        self.index: dict = {}  # maps tokens to sets of document IDs
-        self.docmap: dict = {} # maps document IDs to their full document objects
+        self.index: dict[str, set] = {}  # maps tokens to sets of document IDs
+        self.docmap: dict[int, Movie] = {} # maps document IDs to their full document objects
 
-    # Tokenize input text and adds each token and document ID to the index.
+    # Tokenize input text and adds each token and document ID to the index. This allows
+    # searching by token and retrieving a set of document IDs where that token is found.
     def __add_document(self, doc_id: int, text: str) -> None:
         tokens = tokenize_text(text)
         for token in tokens:
@@ -32,9 +33,9 @@ class InvertedIndex:
         for movie in movies:
             movie_id = movie["id"]
             title_desc = f"{movie['title']} {movie['description']}"
-            self.__add_document(movie_id, title_desc)
             self.docmap[movie_id] = movie
-
+            self.__add_document(movie_id, title_desc)
+            
     # saves the index and docmap to disk using pickle
     def save(self) -> None:
         Path("cache").mkdir(exist_ok=True)
@@ -43,26 +44,47 @@ class InvertedIndex:
         with open("cache/docmap.pkl", "wb") as docmap_file:
             pickle.dump(self.docmap, docmap_file)
 
+    # loads the index and docmap from disk using pickle
+    def load(self):
+        try:
+            with open("cache/index.pkl", "rb") as file:
+                self.index = pickle.load(file)
+        except FileNotFoundError:
+            print("Index file not found at cache/index.pkl")
+        try:
+            with open("cache/docmap.pkl", "rb") as file:
+                self.docmap = pickle.load(file)
+        except FileNotFoundError:
+            print("Docmap file not found at cache/docmap.pkl")
+
+
 # builds an inverted index and saves to disk
 def build_command() -> None:
     inverted_index = InvertedIndex()
     inverted_index.build()
     inverted_index.save()
-    docs = inverted_index.get_documents("merida")
-    print(f"First document for token 'merida' = {docs[0]}")
 
 
-def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list:
-    movies_dict = load_movies()
-    titles_list = []
+def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]:
+    inverted_idx = InvertedIndex()
+    inverted_idx.load()
+    results_list = []
+    seen = set()
     query_tokens = tokenize_text(query)
-    for movie in movies_dict: 
-        title_tokens = tokenize_text(movie["title"])
-        if match_tokens(query_tokens, title_tokens):
-            titles_list.append(movie["title"])
-            if len(titles_list) >= limit:
-                break
-    return titles_list
+    for q_token in query_tokens:
+        # get document IDs for docs where query token is found
+        matching_doc_ids = inverted_idx.get_documents(q_token)
+        # Look up each doc_id as key in the docmap dictionary and retrieve the full movie object
+        for doc_id in matching_doc_ids:
+            # avoid reviewing document IDs more than once
+            if doc_id in seen:
+                continue
+            seen.add(doc_id)
+            movie = inverted_idx.docmap[doc_id] 
+            results_list.append(movie)
+            if len(results_list) >= limit:
+                return results_list
+    return results_list
 
 
 def match_tokens(query_tokens: list[str], title_tokens: list[str]) -> bool:
