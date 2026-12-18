@@ -24,25 +24,28 @@ class InvertedIndex:
         # updates the count of each token in the counter
         self.term_frequencies[doc_id].update(tokens)
             
-    # gets the document IDs for a single preprocessed token and returns as a sorted list
+    # gets the document IDs for a single preprocessed token 
     def get_documents(self, term: str) -> list[int]:
         doc_ids = self.index.get(term, [])
         return sorted(doc_ids)
 
     # returns how many times a token appears in a doc_id
     def get_tf(self, doc_id: int, term: str) -> int:
-        count = self.term_frequencies[doc_id][term]
-        return max(0, count)
+        return self.term_frequencies[doc_id][term]
     
     # returns an inverse document frequency score for the given term
-    def get_idf(self, term: str):
-        tokenized_term = tokenize_term(term)
+    def get_idf(self, term: str) -> float:
         total_doc_count = len(self.docmap)
-        term_match_doc_count = len(self.index[tokenized_term])
+        term_match_doc_count = len(self.index[term])
         return math.log((total_doc_count + 1) /  (term_match_doc_count + 1))
 
+    # returns tf-idf score to help find best matches
+    def get_tf_idf(self, doc_id: int, term: str) -> float:
+        tf = self.get_tf(doc_id, term)
+        idf = self.get_idf(term)
+        return tf * idf
 
-    # adds each movie to both the index and the docmap
+    # builds inverted index by adding each movie to both the index and the docmap
     def build(self) -> None:
         movies = load_movies()
         for movie in movies:
@@ -51,7 +54,7 @@ class InvertedIndex:
             self.docmap[movie_id] = movie
             self.__add_document(movie_id, title_desc)
             
-    # saves the index and docmap to disk using pickle
+    # saves the index and docmap to disk
     def save(self) -> None:
         Path("cache").mkdir(exist_ok=True)
         with open("cache/index.pkl", "wb") as index_file:
@@ -61,7 +64,7 @@ class InvertedIndex:
         with open("cache/term_frequencies.pkl", "wb") as freq_file:
             pickle.dump(self.term_frequencies, freq_file)
 
-    # loads the index and docmap from disk using pickle
+    # loads the inverted index from disk 
     def load(self):
         try:
             with open("cache/index.pkl", "rb") as index_file:
@@ -80,7 +83,6 @@ class InvertedIndex:
             print("Term frequencies file not found at cache/term_frequencies.pkl")
 
 
-# builds an inverted index and saves to disk
 def build_command() -> None:
     inverted_index = InvertedIndex()
     inverted_index.build()
@@ -89,7 +91,8 @@ def build_command() -> None:
 def idf_command(term) -> float:
     inverted_idx = InvertedIndex()
     inverted_idx.load()
-    return inverted_idx.get_idf(term)
+    tokenized_term = tokenize_term(term)
+    return inverted_idx.get_idf(tokenized_term)
     
 def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]:
     inverted_idx = InvertedIndex()
@@ -102,7 +105,6 @@ def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]
         matching_doc_ids = inverted_idx.get_documents(q_token)
         # Look up each doc_id as key in the docmap dictionary and retrieve the full movie object
         for doc_id in matching_doc_ids:
-            # avoid reviewing document IDs more than once
             if doc_id in seen:
                 continue
             seen.add(doc_id)
@@ -112,13 +114,19 @@ def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]
                 return results_list
     return results_list
 
-# tokenizes the inputted term, pulls the single string token out of that list and checks its frequency in the inputted document id
+# tokenizes the inputted term, pulls the single token out of that list and checks its frequency in the inputted document id
 def tf_command(doc_id: int, term: str) -> int:
-    tokenized_term = tokenize_term(term)
     inverted_idx = InvertedIndex()
     inverted_idx.load()
-    term_freq = inverted_idx.get_tf(doc_id, tokenized_term)
-    return term_freq
+    tokenized_term = tokenize_term(term)
+    return inverted_idx.get_tf(doc_id, tokenized_term)
+
+def tfidf_command(doc_id: int, term: str) -> float:
+    inverted_idx = InvertedIndex()
+    inverted_idx.load()
+    tokenized_term = tokenize_term(term)
+    return inverted_idx.get_tf_idf(doc_id, tokenized_term)
+
 
 def match_tokens(query_tokens: list[str], title_tokens: list[str]) -> bool:
     for q_token in query_tokens: 
