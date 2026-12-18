@@ -1,3 +1,4 @@
+import math
 import pickle
 import string
 from collections import Counter, defaultdict
@@ -32,6 +33,14 @@ class InvertedIndex:
     def get_tf(self, doc_id: int, term: str) -> int:
         count = self.term_frequencies[doc_id][term]
         return max(0, count)
+    
+    # returns an inverse document frequency score for the given term
+    def get_idf(self, term: str):
+        tokenized_term = tokenize_term(term)
+        total_doc_count = len(self.docmap)
+        term_match_doc_count = len(self.index[tokenized_term])
+        return math.log((total_doc_count + 1) /  (term_match_doc_count + 1))
+
 
     # adds each movie to both the index and the docmap
     def build(self) -> None:
@@ -77,6 +86,11 @@ def build_command() -> None:
     inverted_index.build()
     inverted_index.save()
 
+def idf_command(term) -> float:
+    inverted_idx = InvertedIndex()
+    inverted_idx.load()
+    return inverted_idx.get_idf(term)
+    
 def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]:
     inverted_idx = InvertedIndex()
     inverted_idx.load()

@@ -1,6 +1,6 @@
 import argparse
 
-from lib.keyword_search import build_command, search_command, tf_command
+from lib.keyword_search import build_command, idf_command, search_command, tf_command
 
 
 def main() -> None:
@@ -13,6 +13,8 @@ def main() -> None:
     tf_parser = subparsers.add_parser("tf", help="Count how many times a term appears in a document")
     tf_parser.add_argument("doc_id", type=int, help="Document ID" )
     tf_parser.add_argument("term", type=str, help="Term to count")
+    idf_parser = subparsers.add_parser("idf", help="Get inverse document frequency score")
+    idf_parser.add_argument("term", type=str, help="Term to get IDF for")
 
     args = parser.parse_args()
 
@@ -30,6 +32,10 @@ def main() -> None:
             print(f"Counting the number of times{args.term} appears in document ID: {args.doc_id} ...")
             term_freq = tf_command(args.doc_id, args.term)
             print(f"Frequency of {args.term} in document {args.doc_id}: {term_freq}")
+        case "idf":
+            print(f"Calculating IDF score for term {args.term} ...")
+            idf = idf_command(args.term)
+            print(f"Inverse document frequency of '{args.term}': {idf:.2f}")
         case _:
             parser.print_help()
 
