@@ -1,6 +1,6 @@
 import argparse
 
-from lib.keyword_search import build_command, search_command
+from lib.keyword_search import build_command, search_command, tf_command
 
 
 def main() -> None:
@@ -10,6 +10,9 @@ def main() -> None:
     search_parser = subparsers.add_parser("search", help="Search movies using keywords")
     search_parser.add_argument("query", type=str, help="Search query")
     subparsers.add_parser("build", help="Build an inverted index from the data")
+    tf_parser = subparsers.add_parser("tf", help="Count how many times a term appears in a document")
+    tf_parser.add_argument("doc_id", type=int, help="Document ID" )
+    tf_parser.add_argument("term", type=str, help="Term to count")
 
     args = parser.parse_args()
 
@@ -23,6 +26,10 @@ def main() -> None:
             print(f"Searching for: {args.query}")
             for i, result in enumerate(results, 1):
                 print(f"{i}. {result["id"]}: {result["title"]}")
+        case "tf":
+            print(f"Counting the number of times{args.term} appears in document ID: {args.doc_id} ...")
+            term_freq = tf_command(args.doc_id, args.term)
+            print(f"Frequency of {args.term} in document {args.doc_id}: {term_freq}")
         case _:
             parser.print_help()
 
