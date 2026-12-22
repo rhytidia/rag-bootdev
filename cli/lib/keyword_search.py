@@ -51,17 +51,17 @@ class InvertedIndex:
         doc_ids = self.index.get(term, [])
         return sorted(doc_ids)
 
-    # returns how many times a token appears in a doc_id
+    # returns how many times a token appears in a given document: higher frequency may be more important if IDF is also high
     def get_tf(self, doc_id: int, term: str) -> int:
         return self.term_frequencies[doc_id][term]
     
-    # returns an inverse document frequency score for the given term
+    # returns an inverse document frequency score for the given term: higher scores for terms that are rarer across all documents
     def get_idf(self, term: str) -> float:
         doc_count = len(self.docmap) # total num docs
         term_match_count = len(self.index[term]) # num documents where the term is found
         return math.log((doc_count + 1) /  (term_match_count + 1))
 
-    # returns tf-idf score to help find best matches
+    # returns tf-idf score: the higher the score, the more likely the term is to be important to the document's content
     def get_tf_idf(self, doc_id: int, term: str) -> float:
         tf = self.get_tf(doc_id, term)
         idf = self.get_idf(term)
@@ -80,6 +80,35 @@ class InvertedIndex:
         avg_doc_length = self.__get_avg_doc_length()
         length_norm = 1 - b + b * (doc_length / avg_doc_length)
         return (term_freq * (k1 + 1)) / (term_freq + k1 * length_norm)
+
+    # improved version of TF-IDF score calculation above
+    def bm25(self, doc_id: int, term: str) -> float:
+        bm25_tf = self.get_bm25_tf(doc_id, term)
+        bm25_idf = self.get_bm25_idf(term)
+        return bm25_tf * bm25_idf
+
+    def bm25_search(self, query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list:
+        tokenized_query = tokenize_text(query)
+        bm25_scores: dict[int, float] = {} # maps doc IDs to bm25 score for each doc
+        for doc_id in self.docmap:
+            doc_running_score = 0
+            for q_token in tokenized_query:
+                query_bm25 = self.bm25(doc_id, q_token)
+                doc_running_score += query_bm25
+            bm25_scores[doc_id] = doc_running_score
+        # sort the dictionary by values descending; `sorted` returns list of tuples
+        sorted_scores = sorted(bm25_scores.items(), key=lambda item: item[1], reverse=True)
+        results_list = []
+        for id, score in sorted_scores[:limit]:
+            movie = self.docmap[id]
+            result = {
+                "id": movie["id"],
+                "title": movie["title"],
+                "description": movie["description"],
+                "score": score
+            }
+            results_list.append(result)
+        return results_list
     
     # builds inverted index by adding each movie to both the index and the docmap
     def build(self) -> None:
@@ -138,6 +167,11 @@ def bm25_tf_command(doc_id, term, k1=BM25_K1, b=BM25_B) -> float:
     tokenized_term = tokenize_term(term)
     return inverted_idx.get_bm25_tf(doc_id, tokenized_term, k1, b)
 
+def bm25search_command(query, limit=DEFAULT_SEARCH_LIMIT):
+    inverted_idx = InvertedIndex()
+    inverted_idx.load()
+    return inverted_idx.bm25_search(query, limit)
+    
 def build_command() -> None:
     inverted_index = InvertedIndex()
     inverted_index.build()
@@ -152,8 +186,8 @@ def idf_command(term) -> float:
 def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[Movie]:
     inverted_idx = InvertedIndex()
     inverted_idx.load()
-    results_list = []
-    seen = set()
+    results_list: list[Movie] = []
+    seen: set[int] = set()
     query_tokens = tokenize_text(query)
     for q_token in query_tokens:
         # get document IDs for docs where query token is found
